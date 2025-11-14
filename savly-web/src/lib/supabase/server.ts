@@ -3,10 +3,10 @@ import { createServerComponentClient } from "@supabase/auth-helpers-nextjs";
 
 import { env, assertSupabaseEnv } from "@/lib/env";
 
-export const getServerSupabaseClient = () => {
+export const getServerSupabaseClient = async () => {
   assertSupabaseEnv();
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
   return createServerComponentClient(
     { cookies: () => cookieStore },

@@ -1,45 +1,102 @@
-import { BudgetProgress } from "@/components/dashboard/budget-progress";
-import { CategoryChart } from "@/components/dashboard/category-chart";
-import { TransactionForm } from "@/components/transactions/transaction-form";
-import { TransactionList } from "@/components/transactions/transaction-list";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import { useSessionContext } from "@supabase/auth-helpers-react";
+import AuthPage from "@/components/AuthPage";
+import BudgetsPage from "@/components/BudgetsPage";
+import Dashboard from "@/components/Dashboard";
+import Footer from "@/components/Footer";
+import Header from "@/components/Header";
+import SettingsPage from "@/components/SettingsPage";
+import { LanguageProvider } from "@/components/LanguageProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { Toaster } from "@/components/ui/sonner";
+import { DeviceModeProvider } from "@/hooks/useDeviceMode";
+import { toast } from "sonner";
+import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+
+type View = "home" | "budgets" | "settings";
+
+export default function Page() {
+  const { session } = useSessionContext();
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [currentView, setCurrentView] = useState<View>("home");
+  const [userEmail, setUserEmail] = useState<string | undefined>();
+
+  useEffect(() => {
+    if (session) {
+      setIsAuthenticated(true);
+      setUserEmail(session.user.email);
+    } else {
+      setIsAuthenticated(false);
+      setUserEmail(undefined);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      toast.success("オンラインに戻りました");
+    };
+
+    const handleOffline = () => {
+      toast.warning("オフライン中です。データはローカルに保存されます");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  const handleAuthSuccess = () => {
+    setIsAuthenticated(true);
+    toast.success("ログインしました");
+  };
+
+  const handleLogout = async () => {
+    const supabase = getBrowserSupabaseClient();
+    await supabase.auth.signOut();
+    setIsAuthenticated(false);
+    setCurrentView("home");
+    toast.info("ログアウトしました");
+  };
+
+  const handleNavigate = (view: View) => {
+    setCurrentView(view);
+  };
+
   return (
-    <div className="min-h-screen bg-transparent pb-16 pt-12">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 md:px-8">
-        <header className="space-y-4 rounded-3xl bg-white/80 p-8 text-zinc-900 shadow-sm backdrop-blur">
-          <p className="text-sm uppercase tracking-wide text-emerald-500">Savly Web Alpha</p>
-          <h1 className="text-4xl font-bold tracking-tight">
-            シンプルさに集中した家計簿を、Webでも。
-          </h1>
-          <p className="text-lg text-zinc-500">
-            Supabaseバックエンドとリアルタイム同期を前提にしたNext.js版Savly。
-            iOS / iPadOSとデータを共有しながら、ブラウザでも素早く入力できます。
-          </p>
-          <div className="flex flex-wrap gap-3 text-sm text-zinc-500">
-            <span className="rounded-full bg-zinc-100 px-4 py-1 font-semibold text-zinc-700">
-              Supabase Realtime
-            </span>
-            <span className="rounded-full bg-zinc-100 px-4 py-1 font-semibold text-zinc-700">
-              IndexedDB Offline Cache
-            </span>
-            <span className="rounded-full bg-zinc-100 px-4 py-1 font-semibold text-zinc-700">
-              Chart.js Dashboard
-            </span>
-          </div>
-        </header>
+    <ThemeProvider defaultTheme="dark">
+      <LanguageProvider defaultLanguage="ja">
+        <DeviceModeProvider>
+          {isAuthenticated ? (
+            <div className="min-h-screen flex flex-col">
+              <Header
+                currentView={currentView}
+                onNavigate={handleNavigate}
+                isAuthenticated={isAuthenticated}
+                onLogout={handleLogout}
+                userEmail={userEmail}
+              />
 
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_0.9fr]">
-          <div className="space-y-6">
-            <TransactionForm />
-            <TransactionList />
-          </div>
-          <div className="space-y-6">
-            <CategoryChart />
-            <BudgetProgress />
-          </div>
-        </section>
-      </div>
-    </div>
+              <main className="container mx-auto px-4 py-6 flex-1">
+                {currentView === "home" && <Dashboard />}
+                {currentView === "budgets" && <BudgetsPage />}
+                {currentView === "settings" && <SettingsPage onLogout={handleLogout} />}
+              </main>
+
+              <Footer />
+            </div>
+          ) : (
+            <AuthPage onAuthSuccess={handleAuthSuccess} />
+          )}
+
+          <Toaster position="top-center" richColors />
+        </DeviceModeProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }
